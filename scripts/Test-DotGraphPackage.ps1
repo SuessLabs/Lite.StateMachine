@@ -8,7 +8,8 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop).Source
+# Unix runners commonly expose dotnet through several PATH entries/symlinks.
+$dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $version = '0.0.0-bundled.' + [DateTime]::UtcNow.Ticks
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('dotgraph-package-' + [Guid]::NewGuid().ToString('N'))
 $feed = Join-Path $scratch 'feed'

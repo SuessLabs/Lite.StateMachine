@@ -20,6 +20,9 @@ jobs:
           dotnet-version: |
             10.0.x
             11.0.x
+      - name: Restore locked Graphviz build artifacts
+        shell: pwsh
+        run: ./ud.ps1
       - name: Test bundled renderer without installing Graphviz
         run: dotnet test source/Lite.StateMachine.DotGraph.Tests -c Release --filter TestCategory!=ExternalGraphviz
       - name: Test restored NuGet package with an empty PATH

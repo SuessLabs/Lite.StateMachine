@@ -160,6 +160,11 @@ The renderer bundles Graphviz and its execution/rasterization dependencies throu
 NuGet; no Graphviz installation or PATH setup is required. It is independent of the
 core library. See the package README for supported platforms and backend limitations.
 
+When building the renderer from source, PowerShell 7's `./ud.ps1` restores its
+locked binary artifacts into the ignored `output` directory. Builds also perform
+this restore automatically. Maintainers can explicitly upgrade with `./ud.ps1 -Latest`;
+see the renderer README for checksum verification and review steps.
+
 ![Sample Composite State Image](https://raw.githubusercontent.com/SuessLabs/Lite.StateMachine/develop/docs/SampleGraphviz-1080.png)
 
 ### Composite States

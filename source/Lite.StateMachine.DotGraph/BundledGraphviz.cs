@@ -76,7 +76,7 @@ internal static class BundledGraphviz
     using var configuration = new Config().WithEpochInterruption(true);
     using var engine = new Engine(configuration);
     using var binary = OpenAsset("graphviz.wasm");
-    using var module = Module.FromStream(engine, "bundled-graphviz-16.1.1", binary);
+    using var module = Module.FromStream(engine, "bundled-graphviz", binary);
 
     cancellationToken.ThrowIfCancellationRequested();
 

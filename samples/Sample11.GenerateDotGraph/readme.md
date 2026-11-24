@@ -55,6 +55,8 @@ The script builds `net10.0`, loads the sample DLL and its libraries, and calls
 previous build, and `-Configuration Debug` selects Debug output instead of Release.
 By default, the script writes to this sample's `diagrams` directory.
 It uses the sample's `.deps.json` to resolve the renderer's NuGet/native dependencies.
+SkiaSharp/HarfBuzz native imports are resolved before PATH lookup, so an older DLL
+installed by another application cannot override the sample's packaged version.
 `-DotPath` is only needed when explicitly opting into an external Graphviz executable.
 
 Both generation paths produce six files, replacing existing images on success:

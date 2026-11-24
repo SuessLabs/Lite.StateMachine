@@ -9,7 +9,7 @@ is unchanged and does not depend on this renderer.
 .NET 10 or 11. Restore the NuGet package and run: **no Graphviz installation,
 PATH setup, executable path, or first-run download is required.**
 
-The assembly embeds Graphviz 16.1.1 compiled to WebAssembly/WASI. Wasmtime executes
+The assembly embeds the locked Graphviz version compiled to WebAssembly/WASI. Wasmtime executes
 it in-process; Svg.Skia/SkiaSharp encode its SVG output as PNG, using an embedded
 Tinos font. Runtime libraries are delivered as ordinary transitive NuGet assets.
 Windows, macOS, and glibc-based Linux have x64 and ARM64 assets and CI coverage.
@@ -56,9 +56,47 @@ That override uses the original process-based renderer, including its exit-code
 diagnostics and relative-image resolution from the application's working directory.
 
 The bundled binaries, source/build URLs, SHA-256 hashes, and licenses are recorded
-in [Assets/SOURCES.txt](Assets/SOURCES.txt). License notices are also packed under
-`licenses/` in the NuGet package. Graphviz and the font are checked in and embedded
-at build time; the renderer contains no downloader or installer.
+in [Assets/graphviz-assets.json](Assets/graphviz-assets.json), with a generated
+summary in [Assets/SOURCES.txt](Assets/SOURCES.txt). License notices and the manifest
+are packed under `licenses/` in the NuGet package. Binary assets are downloaded to
+an ignored build cache and embedded at compile time. The published renderer itself
+contains no downloader or installer.
+
+## Restore and upgrade build artifacts
+
+Source builds require PowerShell 7 (`pwsh`). From the repository root:
+
+```powershell
+# Restore the exact locked WASM and font; cached valid files need no network.
+./ud.ps1
+
+# Verify the cache and tracked notices without downloading or changing anything.
+./ud.ps1 -VerifyOnly
+
+# Preview the latest stable WASI release, then explicitly choose to upgrade.
+./ud.ps1 -Latest -WhatIf
+./ud.ps1 -Latest
+
+# Or choose a specific WASI release tag (not an upstream Graphviz version).
+./scripts/Update-Graphviz.ps1 -ReleaseTag v0.1.5
+```
+
+`ud.ps1` delegates to `scripts/Update-Graphviz.ps1`. The manifest is the source of
+truth for versions, URLs, SHA-256 hashes, and notice files. `-Latest`/`-ReleaseTag`
+use GitHub's published asset digest; when one is unavailable, supply a reviewed
+64-digit `-Sha256` explicitly. Failed downloads/checksums leave existing artifacts
+and the manifest intact. Upgrades refresh Graphviz notices and the source summary;
+they do not change the pinned font or NuGet package versions. Review the resulting
+text diffs and run the rendering/package tests before releasing.
+
+WASM and font downloads live in `output/dependencies/graphviz/` and are ignored by
+Git. Commit the scripts, manifest, notices, and source record, not the cache. Normal
+builds/packing automatically restore and verify locked assets; they never select
+the latest release implicitly. `dotnet build -p:GraphvizAssetsOffline=true` permits
+only already-cached verified artifacts. `GraphvizAssetPowerShell` can override the
+`pwsh` executable path, and `GraphvizAssetCache` can override the cache directory.
+CI restores the same manifest. A normal NuGet consumer needs none of this setup:
+the downloaded assets are already embedded in the distributed assembly.
 
 Build the NuGet package from the repository root:
 
@@ -132,6 +170,16 @@ public static class DiagramToolDependencies
       var path = resolver.ResolveUnmanagedDllToPath(name);
       return path == null ? IntPtr.Zero : NativeLibrary.Load(path);
     };
+    // Resolve these before normal PATH probing can find an incompatible version.
+    foreach (var name in new[] { "SkiaSharp", "HarfBuzzSharp" })
+    {
+      var assembly = AssemblyLoadContext.Default.LoadFromAssemblyName(new AssemblyName(name));
+      NativeLibrary.SetDllImportResolver(assembly, (library, importingAssembly, searchPath) =>
+      {
+        var path = resolver.ResolveUnmanagedDllToPath(library);
+        return path == null ? IntPtr.Zero : NativeLibrary.Load(path);
+      });
+    }
   }
 }
 '@

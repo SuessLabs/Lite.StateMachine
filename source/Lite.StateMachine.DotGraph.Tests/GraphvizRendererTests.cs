@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Lite.StateMachine.DotGraph;
@@ -69,7 +70,8 @@ public sealed class GraphvizRendererTests
     await renderer.RenderAsync(Graph, output);
     var svg = await File.ReadAllTextAsync(output);
     StringAssert.Contains(svg, "<svg");
-    StringAssert.Contains(svg, "graphviz version 16.1.1");
+    using var manifest = ReadAssetManifest();
+    StringAssert.Contains(svg, "graphviz version " + manifest.RootElement.GetProperty("graphviz").GetProperty("version").GetString());
     StringAssert.Contains(svg, "Prépare");
     StringAssert.Contains(svg, "Child");
     await renderer.RenderAsync("digraph { replacement }", output);
@@ -150,8 +152,9 @@ public sealed class GraphvizRendererTests
     using var font = typeof(GraphvizRenderer).Assembly.GetManifestResourceStream("Lite.StateMachine.DotGraph.Tinos-Regular.ttf");
     Assert.IsNotNull(engine);
     Assert.IsNotNull(font);
-    Assert.AreEqual("37FAFDA7F34855E7DEFFCB7317C1970AEEA7B82F7CF191B8919501FCB48E9E3A", Convert.ToHexString(SHA256.HashData(engine)));
-    Assert.AreEqual("60A0E8EF0C04DD5DD69FFE91025FA2AE5836CBD35600A82BA031977557E2CB61", Convert.ToHexString(SHA256.HashData(font)));
+    using var manifest = ReadAssetManifest();
+    Assert.AreEqual(manifest.RootElement.GetProperty("graphviz").GetProperty("sha256").GetString()!.ToUpperInvariant(), Convert.ToHexString(SHA256.HashData(engine)));
+    Assert.AreEqual(manifest.RootElement.GetProperty("font").GetProperty("sha256").GetString()!.ToUpperInvariant(), Convert.ToHexString(SHA256.HashData(font)));
   }
 
   [TestMethod]
@@ -178,6 +181,13 @@ public sealed class GraphvizRendererTests
       graph.Append("n").Append(i).Append(" -> n").Append(i + 1).Append(';');
 
     return graph.Append('}').ToString();
+  }
+
+  private static JsonDocument ReadAssetManifest()
+  {
+    using var stream = typeof(GraphvizRenderer).Assembly.GetManifestResourceStream("Lite.StateMachine.DotGraph.graphviz-assets.json");
+    Assert.IsNotNull(stream);
+    return JsonDocument.Parse(stream);
   }
 
   private string Output(string name) => Path.Combine(_directory, name);

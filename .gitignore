@@ -95,3 +95,7 @@ sdkconfig.*
 /[Dd]ocs/backup
 /[Ss]andbox
 /[Tt]ools
+
+# Graphviz/font binaries are restored from the pinned manifest by ud.ps1.
+/source/Lite.StateMachine.DotGraph/Assets/*.wasm
+/source/Lite.StateMachine.DotGraph/Assets/*.ttf
