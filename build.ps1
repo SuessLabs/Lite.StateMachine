@@ -1,47 +1,63 @@
-# Build script for generating NuGet packages
+<#
+.SYNOPSIS
+Builds the solution and stages both NuGet packages and their symbols in publish/.
+#>
+#Requires -Version 7.0
 
-Write-Output "Cleaning output folders..."
+[CmdletBinding()]
+param()
 
-if (Test-Path -Path "output\")
-{
-  Remove-Item output\* -Recurse -Force
+$ErrorActionPreference = 'Stop'
+$repository = [IO.Path]::GetFullPath($PSScriptRoot)
+$solution = Join-Path $repository 'Lite.StateMachine.slnx'
+$staging = Join-Path $repository 'output/nuget-packages'
+$publish = Join-Path $repository 'publish'
+$dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$projects = @(
+  (Join-Path $repository 'source/Lite.StateMachine/Lite.StateMachine.csproj'),
+  (Join-Path $repository 'source/Lite.StateMachine.DotGraph/Lite.StateMachine.DotGraph.csproj')
+)
+
+function Invoke-DotNetBuildStep([string[]] $Arguments) {
+  & $dotnet @Arguments
+  if ($LASTEXITCODE -ne 0) {
+    throw "dotnet $($Arguments -join ' ') failed with exit code $LASTEXITCODE."
+  }
 }
 
-# Clean both debug and release
-dotnet clean Lite.StateMachine.slnx
-dotnet clean Lite.StateMachine.slnx --configuration Release
-
-# Build package for release
-dotnet build Lite.StateMachine.slnx --configuration Release
-
-# Publish
-Write-Output "Cleaning publish folder.."
-
-if (Test-Path -Path "publish\")
-{
-  Remove-Item publish\* -Recurse -Force
-}
-else
-{
-  New-Item -Path '.\publish' -ItemType Directory
+function Get-PackageArtifacts([string] $Directory) {
+  Get-ChildItem -LiteralPath $Directory -File |
+    Where-Object { $_.Name -match '^Lite\.StateMachine(?:\.DotGraph)?\.\d.*\.s?nupkg$' }
 }
 
-$file = Get-Item -Path "output/Lite.StateMachine/Release/net10.0/Lite.StateMachine.dll";
-Write-Output "-[ Version: v$($file.VersionInfo.FileVersion)..."
-Write-Output "-[ VersionRaw: v$($file.VersionInfo.FileVersionRaw)..."
-Write-Output "-[ ProductVersion: v$($file.VersionInfo.ProductVersion)..."
-Write-Output "-[ ProductVersionRaw: v$($file.VersionInfo.ProductVersionRaw)..."
+Push-Location $repository
+try {
+  # dotnet clean removes compiled outputs while retaining the verified Graphviz cache.
+  foreach ($configuration in @('Debug', 'Release')) {
+    Invoke-DotNetBuildStep -Arguments @('clean', $solution, '--configuration', $configuration)
+  }
+  Invoke-DotNetBuildStep -Arguments @('build', $solution, '--configuration', 'Release')
 
-Write-Output "Copying package..."
-Copy-Item -Path "output/Lite.StateMachine/Release/*.nupkg" -Destination "publish/"
+  [void][IO.Directory]::CreateDirectory($staging)
+  foreach ($artifact in @(Get-PackageArtifacts $staging)) {
+    Remove-Item -LiteralPath $artifact.FullName -Force
+  }
 
-## Publish build artifacts
-##dotnet publish src/Lite.EventIpc/Lite.EventIpc.csproj /p:PublishProfile=src/Lite.EventIpc/Properties/PublishProfiles/win-x64.pubxml /p:DebugType=None /p:DebugSymbols=false
-##
-#### Compress published artifacts
-##Write-Output "Compressing published artifacts..."
-##$dttm = (Get-Date).ToString("yyyy-MM-dd")
-##$version = (Get-Item -Path "publish/win-x64/Lite.EventIpc.dll").VersionInfo.FileVersion
-##Compress-Archive -Path "publish/win-x64/*" -DestinationPath "publish/Lite.EventIpc-${version}-(win-x64)_${dttm}.zip"
+  # Use each project's own version metadata; do not force a shared package version.
+  foreach ($project in $projects) {
+    Invoke-DotNetBuildStep -Arguments @('pack', $project, '--configuration', 'Release', '--no-build', '--output', $staging)
+  }
 
-Write-Output "Done"
+  # Replace staged release packages only once both projects pack successfully.
+  [void][IO.Directory]::CreateDirectory($publish)
+  foreach ($artifact in @(Get-PackageArtifacts $publish)) {
+    Remove-Item -LiteralPath $artifact.FullName -Force
+  }
+  foreach ($artifact in @(Get-PackageArtifacts $staging)) {
+    Copy-Item -LiteralPath $artifact.FullName -Destination $publish
+    Write-Output "Created $($artifact.Name)"
+  }
+  Write-Output "Packages are ready in $publish"
+} finally {
+  Pop-Location
+}
