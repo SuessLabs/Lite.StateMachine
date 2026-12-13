@@ -104,6 +104,12 @@ Build the NuGet package from the repository root:
 dotnet pack source/Lite.StateMachine.DotGraph -c Release
 ```
 
+To build the whole solution and stage both the core and renderer packages with
+their symbols in `publish/`, run `./build.ps1` from the repository root. The local
+script and CI package loop both use project-defined versions, so they can support
+separate package versions later. Currently both inherit `AssemblyVersion` from
+`Directory.Build.props`; this build integration does not automatically bump it.
+
 ## Generate diagrams externally with PowerShell
 
 You can load the application's compiled DLL and the renderer DLL from an external

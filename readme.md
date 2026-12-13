@@ -20,6 +20,18 @@ The Lite State Machine is designed for vertical scaling. Meaning, it can be used
 |-|-|-|
 | Lite.StateMachine | [![Lite.StateMachine NuGet Badge](https://img.shields.io/nuget/v/Lite.StateMachine)](https://www.nuget.org/packages/Lite.StateMachine/) | [![Lite.StateMachine NuGet Badge](https://img.shields.io/nuget/vpre/Lite.StateMachine)](https://www.nuget.org/packages/Lite.StateMachine/)
 
+## Build NuGet packages
+
+Run `./build.ps1` with PowerShell 7 to build the solution and generate both
+`Lite.StateMachine` and `Lite.StateMachine.DotGraph` packages. The `publish/`
+directory receives each package's `.nupkg` and `.snupkg` files. This script stages
+local artifacts; it does not upload them. The GitHub release workflow also packs
+and publishes both packages under its existing release conditions.
+
+The script preserves the ignored Graphviz asset cache and stops on build/pack
+errors. It uses each project's version metadata; currently both packages inherit
+the shared `AssemblyVersion` from `Directory.Build.props`.
+
 ## Benchmarks
 
 Not only is [Lite.StateMachine](https://github.com/SuessLabs/Lite.StateMachine) smaller, easier to read, manage, and maintain, _**it faster too**_!
