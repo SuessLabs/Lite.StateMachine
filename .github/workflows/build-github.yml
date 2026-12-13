@@ -38,6 +38,10 @@ jobs:
             10.0.x
             11.0.x
 
+      - name: Restore locked Graphviz build artifacts
+        shell: pwsh
+        run: ./ud.ps1
+
       # 3. Restore dependencies
       - name: 3) Restore dependencies
         run: dotnet restore ${{env.PATH_SLNX}}

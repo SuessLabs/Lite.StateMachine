@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "graphviz": {
+    "version": "16.1.1",
+    "releaseTag": "v0.1.5",
+    "fileName": "graphviz.wasm",
+    "url": "https://github.com/pablormier/wasi-graphviz/releases/download/v0.1.5/graphviz.wasm",
+    "sha256": "37fafda7f34855e7deffcb7317c1970aeea7b82f7cf191b8919501fcb48e9e3a",
+    "sourceUrl": "https://gitlab.com/graphviz/graphviz/-/tree/16.1.1",
+    "buildUrl": "https://github.com/pablormier/wasi-graphviz/tree/v0.1.5",
+    "notices": [
+      {
+        "url": "https://raw.githubusercontent.com/pablormier/wasi-graphviz/v0.1.5/src/wasi_graphviz/assets/GRAPHVIZ_LICENSE",
+        "sha256": "0becf16567beb77fa252b7664631dd177c8f9a1889e48995b45379c7130e5303",
+        "fileName": "Graphviz-LICENSE.txt"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/pablormier/wasi-graphviz/v0.1.5/LICENSE",
+        "sha256": "0becf16567beb77fa252b7664631dd177c8f9a1889e48995b45379c7130e5303",
+        "fileName": "WasiGraphviz-LICENSE.txt"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/pablormier/wasi-graphviz/v0.1.5/NOTICE",
+        "sha256": "b85fcc49e6a15b53221c88c59cf2033ebd6101da4ea747e832b15d1d479cf359",
+        "fileName": "WasiGraphviz-NOTICE.txt"
+      }
+    ]
+  },
+  "font": {
+    "version": "1.340",
+    "fileName": "Tinos-Regular.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba95515f1333efe9342c2ad988b9c2f6bef6dbad/ofl/tinos/Tinos-Regular.ttf",
+    "sha256": "60a0e8ef0c04dd5dd69ffe91025fa2ae5836cbd35600a82ba031977557e2cb61",
+    "sourceUrl": "https://github.com/googlefonts/tinos/tree/3b4482a99b80ea5fc75f187b1be3120a3f5905b3",
+    "notices": [
+      {
+        "url": "https://raw.githubusercontent.com/googlefonts/tinos/3b4482a99b80ea5fc75f187b1be3120a3f5905b3/OFL.txt",
+        "sha256": "cb3382d4643e8b02c12e322c220a3c76a5020d667e4fd4e7c75e744cca6caa6b",
+        "fileName": "Tinos-LICENSE.txt"
+      }
+    ]
+  }
+}
