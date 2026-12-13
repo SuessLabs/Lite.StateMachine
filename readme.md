@@ -19,22 +19,17 @@ The Lite State Machine is designed for vertical scaling. Meaning, it can be used
 | Package | Stable | Preview
 |-|-|-|
 | Lite.StateMachine | [![Lite.StateMachine NuGet Badge](https://img.shields.io/nuget/v/Lite.StateMachine)](https://www.nuget.org/packages/Lite.StateMachine/) | [![Lite.StateMachine NuGet Badge](https://img.shields.io/nuget/vpre/Lite.StateMachine)](https://www.nuget.org/packages/Lite.StateMachine/)
+| Lite.StateMachine.DotGraph | [![Lite.StateMachine.DotGraph NuGet Badge](https://img.shields.io/nuget/v/Lite.StateMachine.DotGraph)](https://www.nuget.org/packages/Lite.StateMachine.DotGraph/) | [![Lite.StateMachine.DotGraph NuGet Badge](https://img.shields.io/nuget/vpre/Lite.StateMachine.DotGraph)](https://www.nuget.org/packages/Lite.StateMachine.DotGraph/)
 
 ## Build NuGet packages
 
 Run `./build.ps1` with PowerShell 7 to build the solution and generate both
 `Lite.StateMachine` and `Lite.StateMachine.DotGraph` packages. The `publish/`
-directory receives each package's `.nupkg` and `.snupkg` files. This script stages
-local artifacts; it does not upload them. The GitHub release workflow also packs
-and publishes both packages under its existing release conditions.
-
-The script preserves the ignored Graphviz asset cache and stops on build/pack
-errors. It uses each project's version metadata; currently both packages inherit
-the shared `AssemblyVersion` from `Directory.Build.props`.
+directory receives each package's `.nupkg` and `.snupkg` files.
 
 ## Benchmarks
 
-Not only is [Lite.StateMachine](https://github.com/SuessLabs/Lite.StateMachine) smaller, easier to read, manage, and maintain, _**it faster too**_!
+Not only is [Lite.StateMachine](https://github.com/SuessLabs/Lite.StateMachine) tiny, easier to debug, manage, and maintain, _**it faster too**_!
 
 The following table is an output of local [benchmark results](https://github.com/DamianSuess/Lite.StateMachine.Benchmarks) using state-transition operations across multiple states:
 

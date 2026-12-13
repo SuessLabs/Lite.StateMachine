@@ -1,165 +1,164 @@
-name: Build, Test, Pack, Zip, and Publish
+name: Build, Test, Pack, and Publish
 
 on:
   push:
-    branches: [ master, develop ]
-#    tags:
-#      - 'v*'
+    branches: [master, develop]
   pull_request:
-    branches: [ master, develop ]
+    branches: [master, develop]
+
+permissions:
+  contents: read
+
+# Serialize releases so package publication and tagging finish together.
+concurrency:
+  group: nuget-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
-  # Update to desired major.minor. This is the base version family.
-  BASE_VERSION: "2.1"
-  PATH_SLNX: "Lite.StateMachine.slnx"
-  PATH_LIB: "source\\Lite.StateMachine\\Lite.StateMachine.csproj"
-  PATH_DOTGRAPH: "source\\Lite.StateMachine.DotGraph\\Lite.StateMachine.DotGraph.csproj"
-  PATH_ARTIFACTS: ${{github.workspace}}\artifacts
+  PATH_SLNX: Lite.StateMachine.slnx
+  PATH_LIB: source/Lite.StateMachine/Lite.StateMachine.csproj
+  PATH_DOTGRAPH: source/Lite.StateMachine.DotGraph/Lite.StateMachine.DotGraph.csproj
+  PATH_ARTIFACTS: artifacts
 
 jobs:
   build-test-pack:
     runs-on: windows-latest
-
-    ## This job runs if the ref is a branch
-    ##if: startsWith(github.ref, 'refs/heads/')
+    outputs:
+      release-version: ${{ steps.version.outputs.version }}
     steps:
-      # 1. Checkout repository code
-      - name: 1) Checkout Repository Code
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # ensure tags/commits info is available when we expand logic later
+          fetch-depth: 0
+          persist-credentials: false
 
-      # 2. Setup .NET SDK
-      - name: 2) Setup .NET SDK
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          # Match the target frameworks in Directory.Build.props.
           dotnet-version: |
             10.0.x
             11.0.x
+
+      - name: Determine package version
+        id: version
+        shell: pwsh
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [xml]$props = Get-Content -LiteralPath Directory.Build.props -Raw
+          $base = [string]$props.Project.PropertyGroup.AssemblyVersion
+          if ($base -notmatch '^\d+\.\d+\.\d+(?:\.\d+)?$') {
+            throw "AssemblyVersion must contain three or four numeric components: '$base'"
+          }
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            $version = "$base-pr.$env:PR_NUMBER.$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT"
+          } elseif ($env:GITHUB_REF -eq 'refs/heads/develop') {
+            $version = "$base-pre.$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT"
+          } elseif ($env:GITHUB_REF -eq 'refs/heads/master') {
+            # Stable versions change only when the declared version is edited.
+            $version = $base
+          } else {
+            throw "Unsupported release ref: $env:GITHUB_REF"
+          }
+          "PACKAGE_VERSION=$version" >> $env:GITHUB_ENV
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Both NuGet packages will use $version"
+
+      - name: Check stable release tag
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        shell: pwsh
+        run: |
+          $tag = "v$env:PACKAGE_VERSION"
+          git show-ref --verify --quiet "refs/tags/$tag"
+          $status = $LASTEXITCODE
+          if ($status -eq 0) {
+            $target = git rev-parse "refs/tags/$tag^{}"
+            if ($LASTEXITCODE -ne 0) { throw "Cannot resolve $tag" }
+            if ($target -ne $env:GITHUB_SHA) {
+              throw "$tag already belongs to another commit. Bump AssemblyVersion in Directory.Build.props before releasing."
+            }
+            Write-Host "Rerunning release $tag at the same commit."
+          } elseif ($status -ne 1) {
+            throw "Cannot check release tag $tag (git exit code $status)."
+          }
+          # A missing tag is expected for a new release.
+          exit 0
 
       - name: Restore locked Graphviz build artifacts
         shell: pwsh
         run: ./ud.ps1
 
-      # 3. Restore dependencies
-      - name: 3) Restore dependencies
-        run: dotnet restore ${{env.PATH_SLNX}}
+      - name: Restore dependencies
+        run: dotnet restore ${{ env.PATH_SLNX }}
 
-      # 4. Build solution
-      - name: 4) Build Solution
-        run: dotnet build ${{env.PATH_SLNX}} --configuration Release --no-restore
+      - name: Build solution
+        run: dotnet build ${{ env.PATH_SLNX }} --configuration Release --no-restore -p:Version=$env:PACKAGE_VERSION -p:PackageVersion=$env:PACKAGE_VERSION
 
-      # 5. Run tests
-      - name: 5) Run Tests
-        run: dotnet test ${{env.PATH_SLNX}} --configuration Release --no-build --verbosity normal
+      - name: Run tests
+        run: dotnet test ${{ env.PATH_SLNX }} --configuration Release --no-build --verbosity normal -p:Version=$env:PACKAGE_VERSION -p:PackageVersion=$env:PACKAGE_VERSION
 
-      # 6. Determin SemVersion package version
-      # "$run" is based on GitHub Action's Workflow "Runs" counter.
-      - name: 6) Determine Version for Package
-        shell: pwsh
-        run: |
-          $branch     = "${{ github.ref_name }}"
-          $shortSha   = (git rev-parse --short HEAD)
-          $base       = "${{ env.BASE_VERSION }}"
-          $run        = "${{ github.run_number }}"
-
-          if ($branch -eq "master") {
-            # Stable versions on master
-            $version = "$base.$run"
-            $prerelease = ""
-          }
-          elseif ($branch -eq "develop") {
-            # Pre-release versions on develop
-            $version = "$base.$run-beta.$shortSha"
-            $prerelease = "beta.$shortSha"
-          }
-          else {
-            # Optional default for other branches
-            $version = "$base.$run-alpha.$shortSha"
-            $prerelease = "alpha.$shortSha"
-          }
-
-          "PACKAGE_VERSION=$version"   | Out-File -FilePath $env:GITHUB_ENV -Append
-          "VERSION_SUFFIX=$prerelease" | Out-File -FilePath $env:GITHUB_ENV -Append
-
-          Write-Host "Calculated PACKAGE_VERSION=$version"
-          if ($prerelease) { Write-Host "Version suffix=$prerelease" }
-
-      # 7. Pack NuGet
-      - name: 7) Pack NuGet Packages
-        # Optionally, "--include-symbols"
+      - name: Pack NuGet packages
         shell: pwsh
         run: |
           foreach ($project in @($env:PATH_LIB, $env:PATH_DOTGRAPH)) {
-            dotnet pack $project --configuration Release --no-build --output $env:PATH_ARTIFACTS -m:1
+            dotnet pack $project --configuration Release --no-build --output $env:PATH_ARTIFACTS -m:1 -p:Version=$env:PACKAGE_VERSION -p:PackageVersion=$env:PACKAGE_VERSION
             if ($LASTEXITCODE -ne 0) {
               throw "NuGet packing failed for $project"
             }
           }
-        #    dotnet pack source/Lite.StateMachine/Lite.StateMachine.csproj --configuration Release --no-build --output ./artifacts
-      #- name: Pack NuGet
-      #  shell: pwsh
-      #  run: |
-      #    $version = "${{ env.PACKAGE_VERSION }}"
-      #    dotnet pack `
-      #      --configuration Release `
-      #      --no-build `
-      #      /p:PackageVersion=$version `
-      #      /p:Version=$version `
-      #      /p:IncludeSymbols=true /p:SymbolPackageFormat=snupkg `
-      #      --output ${{env.PATH_ARTIFACTS}}
 
+      - name: Upload NuGet artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-${{ steps.version.outputs.version }}
+          path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
+          if-no-files-found: error
 
-      ## 8. Create ZIP of artifacts
-      ##- name: 8) Create ZIP archive
-      ##  run: |
-      ##    mkdir ./zip
-      ##    powershell Compress-Archive -Path ${{env.PATH_ARTIFACTS}}\* -DestinationPath ./zip/artifacts.zip
-
-      ##  #shell: pwsh
-      ##  #run: |
-      ##  #  New-Item -ItemType Directory -Force -Path ./zip | Out-Null
-      ##  #  Compress-Archive -Path ./artifacts/* -DestinationPath ./zip/artifacts.zip
-
-      ## 9. Upload ZIP as workflow artifact
-      ##- name: 9) Upload ZIP
-      ##  uses: actions/upload-artifact@v4
-      ##  with:
-      ##    name: nuget-package-zip
-      ##    path: ./zip/artifacts.zip
-
-##  publish-nuget:
-##    runs-on: windows-latest
-##
-##    # This job runs only if the ref is a tag
-##    if: startsWith(github.ref, 'refs/tags/')
-##    steps:
-
-      ## 10) Publish to NuGet.org (master branch, push events only)
-      - name: 8) NuGet Push Packages
+      - name: Publish NuGet packages
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop')
+        shell: pwsh
         env:
-          NUGET_API_URL: "https://api.nuget.org/v3/index.json"
+          NUGET_AUTH_TOKEN: ${{ secrets.NUGET_AUTH_TOKEN }}
+        run: |
+          foreach ($package in Get-ChildItem -LiteralPath $env:PATH_ARTIFACTS -Filter *.nupkg -File) {
+            dotnet nuget push $package.FullName --api-key $env:NUGET_AUTH_TOKEN --source https://api.nuget.org/v3/index.json --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { throw "NuGet publishing failed for $($package.Name)" }
+          }
 
-        ## Optionally pass, `--skip-duplicate` if a pkg version already exists on NuGet.org
-        if: github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')
-        run: dotnet nuget push ${{env.PATH_ARTIFACTS}}\*.nupkg -k ${{secrets.NUGET_AUTH_TOKEN}} -s ${{env.NUGET_API_URL}} --skip-duplicate
-
-      #- name: Publish to NuGet.org
-      #  if: github.ref_name == 'master' && github.event_name == 'push'
-      #  env:
-      #    NUGET_API_KEY: ${{ secrets.NUGET_AUTH_TOKEN }}
-      #  shell: pwsh
-      #  run: |
-      #    # Push .nupkg first
-      #    dotnet nuget push "./artifacts/*.nupkg" `
-      #      --source "https://api.nuget.org/v3/index.json" `
-      #      --api-key "$env:NUGET_API_KEY" `
-      #      --skip-duplicate `
-      #      --no-symbols # push symbols separately
-      #
-      #    # Push symbols (.snupkg)
-      #    dotnet nuget push "./artifacts/*.snupkg" `
-      #      --source "https://api.nuget.org/v3/index.json" `
-      #      --api-key "$env:NUGET_API_KEY" `
-      #      --skip-duplicate
+  tag-release:
+    needs: build-test-pack
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tag published master release
+        uses: actions/github-script@v7
+        env:
+          RELEASE_VERSION: ${{ needs.build-test-pack.outputs.release-version }}
+        with:
+          script: |
+            const tag = `v${process.env.RELEASE_VERSION}`;
+            const repo = context.repo;
+            let existing;
+            try {
+              existing = (await github.rest.git.getRef({...repo, ref: `tags/${tag}`})).data;
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
+            if (existing) {
+              let target = existing.object;
+              while (target.type === 'tag') {
+                target = (await github.rest.git.getTag({...repo, tag_sha: target.sha})).data.object;
+              }
+              if (target.sha !== context.sha) {
+                throw new Error(`${tag} already points to another commit; refusing to move it.`);
+              }
+              core.info(`${tag} already tags this commit.`);
+            } else {
+              await github.rest.git.createRef({...repo, ref: `refs/tags/${tag}`, sha: context.sha});
+              core.info(`Created ${tag} for ${context.sha}.`);
+            }
