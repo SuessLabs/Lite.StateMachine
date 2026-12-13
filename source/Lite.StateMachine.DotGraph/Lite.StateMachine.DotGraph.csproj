@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Title>Lite State Machine DOT Graph Rendering</Title>
-    <Description>Optional cross-platform Graphviz wrapper for rendering DOT text and files as SVG or PNG. Requires a Graphviz executable; independent of Lite.StateMachine.</Description>
+    <Description>Offline DOT to SVG and PNG rendering with bundled Graphviz. No Graphviz installation required; independent of Lite.StateMachine.</Description>
     <Version>$(AssemblyVersion)</Version>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -13,9 +13,26 @@
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GraphvizAssetCache>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../output/dependencies/graphviz'))</GraphvizAssetCache>
+    <GraphvizAssetPowerShell Condition="'$(GraphvizAssetPowerShell)' == ''">pwsh</GraphvizAssetPowerShell>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Wasmtime" />
+    <PackageReference Include="Svg.Skia" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+    <EmbeddedResource Include="$(GraphvizAssetCache)/graphviz.wasm" LogicalName="Lite.StateMachine.DotGraph.graphviz.wasm" />
+    <EmbeddedResource Include="$(GraphvizAssetCache)/Tinos-Regular.ttf" LogicalName="Lite.StateMachine.DotGraph.Tinos-Regular.ttf" />
+    <EmbeddedResource Include="Assets/graphviz-assets.json" LogicalName="Lite.StateMachine.DotGraph.graphviz-assets.json" />
+    <None Include="Assets/graphviz-assets.json" Pack="true" PackagePath="licenses/" />
+    <None Include="Assets/*.txt" Pack="true" PackagePath="licenses/" />
     <None Include="readme.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE.md" Pack="true" PackagePath="/" />
   </ItemGroup>
+  <Target Name="RestoreGraphvizBuildAssets" BeforeTargets="PrepareForBuild;GenerateNuspec" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_GraphvizVerifyOnly Condition="'$(GraphvizAssetsOffline)' == 'true'">-VerifyOnly</_GraphvizVerifyOnly>
+    </PropertyGroup>
+    <Exec Command="&quot;$(GraphvizAssetPowerShell)&quot; -NoProfile -NonInteractive -File &quot;$(MSBuildThisFileDirectory)../../scripts/Update-Graphviz.ps1&quot; -ManifestPath &quot;$(MSBuildThisFileDirectory)Assets/graphviz-assets.json&quot; -CacheDirectory &quot;$(GraphvizAssetCache)&quot; $(_GraphvizVerifyOnly)" />
+  </Target>
 </Project>
