@@ -1,13 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Title>Lite State Machine DOT Graph Rendering</Title>
-    <Description>Offline DOT to SVG and PNG rendering with bundled Graphviz. No Graphviz installation required; independent of Lite.StateMachine.</Description>
+    <Description>Render Lite.StateMachine states offline with Graphviz DOT files to SVG and PNG instantly! The bundled Graphviz engine runs offline without a separate installation. Use it with Lite.StateMachine exports or DOT from other tools.</Description>
     <Version>$(AssemblyVersion)</Version>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageProjectUrl>https://github.com/SuessLabs/Lite.StateMachine</PackageProjectUrl>
     <RepositoryUrl>https://github.com/SuessLabs/Lite.StateMachine</RepositoryUrl>
-    <PackageTags>graphviz;dot;svg;png;statemachine</PackageTags>
+    <PackageTags>statemachine;graphviz;dot;dot-to-svg;dot-to-png;graph-visualization;graph-rendering;fsm;suesslabs;xeno-innovations</PackageTags>
+    <PackageIcon>icon-128x128.png</PackageIcon>
     <PackageReadmeFile>readme.md</PackageReadmeFile>
     <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
     <IncludeSymbols>true</IncludeSymbols>
@@ -26,6 +27,7 @@
     <EmbeddedResource Include="Assets/graphviz-assets.json" LogicalName="Lite.StateMachine.DotGraph.graphviz-assets.json" />
     <None Include="Assets/graphviz-assets.json" Pack="true" PackagePath="licenses/" />
     <None Include="Assets/*.txt" Pack="true" PackagePath="licenses/" />
+    <None Include="../../docs/icon-128x128.png" Pack="true" PackagePath="/" />
     <None Include="readme.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE.md" Pack="true" PackagePath="/" />
   </ItemGroup>
