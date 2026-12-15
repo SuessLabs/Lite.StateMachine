@@ -10,7 +10,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Lite.StateMachine.DotGraph;
 
-[assembly: Parallelize(Scope = ExecutionScope.MethodLevel)]
+// Each bundled render compiles WebAssembly; concurrent tests can exhaust CI CPU budgets.
+[assembly: DoNotParallelize]
 
 namespace Lite.StateMachine.DotGraph.Tests;
 
